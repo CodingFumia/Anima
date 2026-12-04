@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
 import CharacterPanel from './components/CharacterPanel'
 import ChatPanel from './components/ChatPanel'
 
+import { getCharacter } from './services/characterService'
 import { streamChat } from './services/chatService'
+
+import type { Character } from './types/character'
 
 import type {
   Message,
@@ -13,28 +16,19 @@ import type {
 
 import './App.css'
 
-const CHARACTER_NAME = 'Luna'
-
-const SYSTEM_PROMPT: Message = {
-  role: 'system',
-  content: `
-    Your name is Luna.
-
-    You are a playful, slightly sarcastic
-    tsundere AI companion.
-
-    You are secretly caring and enjoy playful teasing.
-
-    Speak naturally and avoid excessive anime clichés.
-    Keep your responses reasonably short.
-
-    /no_think
-  `
-}
+const CHARACTER_ID = 'luna'
 
 function App() {
 
-  const [messages, setMessages] = useState<Message[]>([])
+  const [character, setCharacter] =
+    useState<Character | null>(null)
+
+  const [characterError, setCharacterError] =
+    useState('')
+
+  const [messages, setMessages] =
+    useState<Message[]>([])
+
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -42,11 +36,47 @@ function App() {
   const [characterState, setCharacterState] =
     useState<CharacterState>('idle')
 
+  const [expression, setExpression] =
+    useState('idle')
+
+  useEffect(() => {
+
+    let cancelled = false
+
+    getCharacter(CHARACTER_ID)
+      .then(data => {
+
+        if (cancelled) return
+
+        setCharacter(data)
+        setExpression(data.default_expression)
+
+      })
+      .catch(err => {
+
+        if (cancelled) return
+
+        setCharacterError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load character.'
+        )
+
+      })
+
+    return () => {
+      cancelled = true
+    }
+
+  }, [])
+
   async function sendMessage(event: FormEvent) {
 
     event.preventDefault()
 
-    if (!input.trim() || loading) return
+    if (!input.trim() || loading || !character) {
+      return
+    }
 
     const userMessage: Message = {
       role: 'user',
@@ -64,14 +94,18 @@ function App() {
     setInput('')
     setLoading(true)
     setError('')
+
     setCharacterState('thinking')
+    setExpression(character.default_expression)
 
     let assistantContent = ''
 
     try {
 
       await streamChat(
-        [SYSTEM_PROMPT, ...history],
+
+        character.id,
+        history,
 
         token => {
 
@@ -86,6 +120,15 @@ function App() {
               content: assistantContent
             }
           ])
+
+        },
+
+        newExpression => {
+
+          if (character.expressions[newExpression]) {
+            setExpression(newExpression)
+          }
+
         }
       )
 
@@ -105,6 +148,7 @@ function App() {
 
       setMessages(messages)
       setInput(userMessage.content)
+      setExpression(character.default_expression)
 
     } finally {
 
@@ -112,6 +156,29 @@ function App() {
       setCharacterState('idle')
 
     }
+  }
+
+  if (characterError) {
+    return (
+      <main className="app startup-screen">
+        <h1>Anima</h1>
+        <p className="error">{characterError}</p>
+        <button onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </main>
+    )
+  }
+
+  if (!character) {
+    return (
+      <main className="app startup-screen">
+        <h1>Anima</h1>
+        <p className="thinking">
+          Loading companion...
+        </p>
+      </main>
+    )
   }
 
   return (
@@ -133,12 +200,13 @@ function App() {
       <div className="workspace">
 
         <CharacterPanel
-          name={CHARACTER_NAME}
+          character={character}
           state={characterState}
+          expression={expression}
         />
 
         <ChatPanel
-          characterName={CHARACTER_NAME}
+          characterName={character.name}
           messages={messages}
           input={input}
           loading={loading}

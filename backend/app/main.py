@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from app.api.chat import router as chat_router
+from app.api.characters import router as character_router
 
 app = FastAPI(
     title="Anima API",
@@ -12,6 +13,7 @@ app = FastAPI(
     }
 )
 app.include_router(chat_router)
+app.include_router(character_router)
 
 @app.get("/api/health")
 def health():

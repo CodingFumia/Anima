@@ -94,12 +94,53 @@
 }
 
 .character-image {
-  position: relative;
+  position: absolute;
+  inset: 0;
+
   width: 100%;
   height: 100%;
+
   object-fit: contain;
   object-position: center bottom;
+
+  opacity: 0;
+
+  transition: opacity 0.25s ease-in-out;
+
+  pointer-events: none;
   user-select: none;
+}
+
+.character-image.active {
+  opacity: 1;
+}
+
+.character-expression {
+  display: block;
+
+  margin-top: 8px;
+
+  font-size: 11px;
+  color: #a78bfa;
+
+  text-transform: capitalize;
+  letter-spacing: 1px;
+}
+
+.startup-screen {
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.startup-screen h1 {
+  color: #c4b5fd;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-image {
+    transition: none;
+  }
 }
 
 .character-info {

@@ -4,8 +4,10 @@ import type {
 } from '../types/chat'
 
 export async function streamChat(
+  characterId: string,
   messages: Message[],
-  onToken: (token: string) => void
+  onToken: (token: string) => void,
+  onExpression: (expression: string) => void
 ): Promise<void> {
 
   const response = await fetch('/api/chat/stream', {
@@ -13,7 +15,10 @@ export async function streamChat(
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ messages })
+    body: JSON.stringify({
+    character_id: characterId,
+    messages
+    })
   })
 
   if (!response.ok) {
@@ -38,16 +43,21 @@ export async function streamChat(
     const event: StreamEvent = JSON.parse(line)
 
     switch (event.type) {
-      case 'token':
-        onToken(event.content)
-        break
 
-      case 'error':
-        throw new Error(event.content)
+        case 'token':
+            onToken(event.content)
+            break
 
-      case 'done':
-        completed = true
-        break
+        case 'expression':
+            onExpression(event.content)
+            break
+
+        case 'error':
+            throw new Error(event.content)
+
+        case 'done':
+            completed = true
+            break
     }
   }
 

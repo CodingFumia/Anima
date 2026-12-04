@@ -15,5 +15,6 @@ export type CharacterState =
 
 export type StreamEvent =
   | { type: 'token'; content: string }
+  | { type: 'expression'; content: string }
   | { type: 'error'; content: string }
   | { type: 'done' }

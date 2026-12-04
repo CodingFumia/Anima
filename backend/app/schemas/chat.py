@@ -8,6 +8,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    character_id: str = "luna"
     messages: list[ChatMessage] = Field(min_length=1)
 
 
