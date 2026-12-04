@@ -1,2 +1,14 @@
+# Environment configuration
+.env
+.env.*
+!.env.example
+
+# Virtual environments
 venv/
 .venv/
+
+# Private application data
+data/
+*.db
+*.db-wal
+*.db-shm
