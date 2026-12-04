@@ -1,31 +1,49 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+
+import CharacterPanel from './components/CharacterPanel'
+import ChatPanel from './components/ChatPanel'
+
+import { streamChat } from './services/chatService'
+
+import type {
+  Message,
+  CharacterState
+} from './types/chat'
+
 import './App.css'
 
-type Message = {
-  role: 'system' | 'user' | 'assistant'
-  content: string
-}
+const CHARACTER_NAME = 'Luna'
 
 const SYSTEM_PROMPT: Message = {
   role: 'system',
   content: `
-    Your name is Yuki.
-    You are a playful, slightly sarcastic tsundere AI companion.
+    Your name is Luna.
+
+    You are a playful, slightly sarcastic
+    tsundere AI companion.
+
     You are secretly caring and enjoy playful teasing.
+
     Speak naturally and avoid excessive anime clichés.
     Keep your responses reasonably short.
+
     /no_think
   `
 }
 
 function App() {
+
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const [characterState, setCharacterState] =
+    useState<CharacterState>('idle')
+
   async function sendMessage(event: FormEvent) {
+
     event.preventDefault()
 
     if (!input.trim() || loading) return
@@ -35,43 +53,50 @@ function App() {
       content: input.trim()
     }
 
-    const updatedMessages = [...messages, userMessage]
+    const assistantMessage: Message = {
+      role: 'assistant',
+      content: ''
+    }
 
-    setMessages(updatedMessages)
+    const history = [...messages, userMessage]
+
+    setMessages([...history, assistantMessage])
     setInput('')
     setLoading(true)
     setError('')
+    setCharacterState('thinking')
+
+    let assistantContent = ''
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          messages: [
-            SYSTEM_PROMPT,
-            ...updatedMessages
-          ]
-        })
-      })
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => null)
+      await streamChat(
+        [SYSTEM_PROMPT, ...history],
 
+        token => {
+
+          assistantContent += token
+
+          setCharacterState('speaking')
+
+          setMessages([
+            ...history,
+            {
+              role: 'assistant',
+              content: assistantContent
+            }
+          ])
+        }
+      )
+
+      if (!assistantContent.trim()) {
         throw new Error(
-          data?.detail || 'Failed to generate response.'
+          'The model returned no final response.'
         )
       }
 
-      const data = await response.json()
-
-      setMessages([
-        ...updatedMessages,
-        data.message
-      ])
-
     } catch (err) {
+
       setError(
         err instanceof Error
           ? err.message
@@ -82,64 +107,48 @@ function App() {
       setInput(userMessage.content)
 
     } finally {
+
       setLoading(false)
+      setCharacterState('idle')
+
     }
   }
 
   return (
     <main className="app">
+
       <header className="header">
-        <h1>Anima</h1>
-        <span>Your local AI companion</span>
+
+        <div>
+          <h1>Anima</h1>
+          <span>Your local AI companion</span>
+        </div>
+
+        <div className="local-label">
+          Local inference
+        </div>
+
       </header>
 
-      <section className="chat">
+      <div className="workspace">
 
-        {messages.length === 0 && (
-          <div className="welcome">
-            <h2>Meet Yuki</h2>
-            <p>Start your first conversation.</p>
-          </div>
-        )}
-
-        {messages.map((message, index) => (
-          <div
-            key={index}
-            className={`message ${message.role}`}
-          >
-            <strong>
-              {message.role === 'user' ? 'You' : 'Yuki'}
-            </strong>
-
-            <p>{message.content}</p>
-          </div>
-        ))}
-
-        {loading && (
-          <div className="message assistant">
-            <strong>Yuki</strong>
-            <p className="thinking">Thinking...</p>
-          </div>
-        )}
-
-        {error && (
-          <p className="error">{error}</p>
-        )}
-
-      </section>
-
-      <form className="composer" onSubmit={sendMessage}>
-        <input
-          value={input}
-          onChange={event => setInput(event.target.value)}
-          placeholder="Talk to Yuki..."
-          disabled={loading}
+        <CharacterPanel
+          name={CHARACTER_NAME}
+          state={characterState}
         />
 
-        <button disabled={loading || !input.trim()}>
-          Send
-        </button>
-      </form>
+        <ChatPanel
+          characterName={CHARACTER_NAME}
+          messages={messages}
+          input={input}
+          loading={loading}
+          error={error}
+          onInputChange={setInput}
+          onSubmit={sendMessage}
+        />
+
+      </div>
+
     </main>
   )
 }

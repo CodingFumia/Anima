@@ -1,26 +1,159 @@
 .app {
-  max-width: 900px;
+  max-width: 1600px;
   height: 100dvh;
   margin: 0 auto;
+  padding: 24px 32px;
   display: flex;
   flex-direction: column;
-  padding: 24px;
+  overflow: hidden;
 }
 
 .header {
-  padding: 16px 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0 24px;
   border-bottom: 1px solid #292932;
 }
 
 .header h1 {
   margin: 0 0 6px;
-  font-size: 32px;
+  font-size: 30px;
+  letter-spacing: 3px;
   color: #c4b5fd;
 }
 
 .header span {
   color: #92929f;
-  font-size: 14px;
+  font-size: 13px;
+}
+
+.local-label {
+  font-size: 12px;
+  color: #a1a1aa;
+  border: 1px solid #353541;
+  padding: 8px 14px;
+  border-radius: 20px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 24px;
+  flex: 1;
+  min-height: 0;
+  padding-top: 24px;
+}
+
+/* Character panel */
+
+.character-panel {
+  background: #17171e;
+  border: 1px solid #292932;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.character-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  overflow: hidden;
+
+  background: radial-gradient(
+    ellipse at center,
+    #30243f,
+    #17171e 75%
+  );
+}
+
+.character-glow {
+  position: absolute;
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #a78bfa;
+  filter: blur(100px);
+  opacity: 0.1;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.character-stage.thinking .character-glow {
+  opacity: 0.2;
+}
+
+.character-stage.speaking .character-glow {
+  opacity: 0.3;
+}
+
+.character-image {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+}
+
+.character-info {
+  padding: 24px;
+  text-align: center;
+  border-top: 1px solid #292932;
+}
+
+.character-info h2 {
+  margin: 0 0 12px;
+  color: #e9ddff;
+  font-size: 26px;
+}
+
+.character-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a78bfa;
+}
+
+.character-status.thinking .status-dot {
+  background: #fbbf24;
+  animation: pulse 1.5s infinite;
+}
+
+.character-status.speaking .status-dot {
+  background: #4ade80;
+  animation: pulse 1s infinite;
+}
+
+.character-model {
+  display: block;
+  margin-top: 14px;
+  font-size: 11px;
+  color: #71717a;
+}
+
+/* Chat panel */
+
+.chat-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
 }
 
 .chat {
@@ -29,7 +162,9 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  padding: 24px 0;
+  padding: 16px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #39304f transparent;
 }
 
 .welcome {
@@ -44,7 +179,8 @@
 }
 
 .message {
-  max-width: 80%;
+  max-width: 85%;
+  flex-shrink: 0;
   padding: 14px 18px;
   border-radius: 16px;
   line-height: 1.6;
@@ -64,11 +200,13 @@
 .message.user {
   align-self: flex-end;
   background: #39304f;
+  border-bottom-right-radius: 4px;
 }
 
 .message.assistant {
   align-self: flex-start;
   background: #202028;
+  border-bottom-left-radius: 4px;
 }
 
 .composer {
@@ -84,7 +222,7 @@
   background: #202028;
   color: #e8e8ed;
   border: 1px solid #353541;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 16px;
   outline: none;
 }
@@ -97,10 +235,15 @@
   background: #a78bfa;
   color: #17121f;
   border: none;
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 0 24px;
   font-weight: bold;
   cursor: pointer;
+  transition: background 0.2s;
+}
+
+.composer button:hover:not(:disabled) {
+  background: #c4b5fd;
 }
 
 .composer button:disabled {
@@ -121,5 +264,46 @@
 @keyframes pulse {
   50% {
     opacity: 0.4;
+  }
+}
+
+/* Smaller screens */
+
+@media (max-width: 800px) {
+  .app {
+    padding: 12px;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 240px minmax(0, 1fr);
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .character-panel {
+    flex-direction: row;
+  }
+
+  .character-stage {
+    flex: 1;
+  }
+
+  .character-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-top: none;
+  }
+
+  .message {
+    max-width: 95%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking,
+  .status-dot {
+    animation: none !important;
   }
 }
