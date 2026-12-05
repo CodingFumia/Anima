@@ -15,3 +15,9 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     message: ChatMessage
     model: str
+
+class ConversationChatRequest(BaseModel):
+    content: str = Field(
+        min_length=1,
+        max_length=8000
+    )

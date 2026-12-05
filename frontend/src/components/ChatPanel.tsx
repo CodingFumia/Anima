@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { FormEvent } from 'react'
 import type { Message } from '../types/chat'
+import ReactMarkdown from 'react-markdown'
 
 interface ChatPanelProps {
   characterName: string
@@ -53,13 +54,34 @@ export default function ChatPanel({
                 : characterName}
             </strong>
 
-            <p>
-              {message.content || (
+            <div className="message-content">
+
+              {message.content ? (
+
+                message.role === 'assistant' ? (
+
+                  <ReactMarkdown
+                    disallowedElements={['img']}
+                    unwrapDisallowed
+                  >
+                    {message.content}
+                  </ReactMarkdown>
+
+                ) : (
+
+                  <p>{message.content}</p>
+
+                )
+
+              ) : (
+
                 <span className="thinking">
                   Thinking...
                 </span>
+
               )}
-            </p>
+
+            </div>
           </div>
         ))}
 

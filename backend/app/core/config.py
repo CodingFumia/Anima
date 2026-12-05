@@ -18,5 +18,16 @@ class Settings:
     LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))
     LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.7"))
 
+    APP_ENV = os.getenv("APP_ENV", "development")
+
+    DATA_DIR = Path(
+        os.getenv("DATA_DIR", str(BASE_DIR / "data"))
+    ).expanduser()
+
+    if not DATA_DIR.is_absolute():
+        DATA_DIR = BASE_DIR / DATA_DIR
+
+    DATABASE_PATH = DATA_DIR / "anima.db"
+
 
 settings = Settings()

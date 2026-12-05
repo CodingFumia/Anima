@@ -1,66 +1,257 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
 
 import CharacterPanel from './components/CharacterPanel'
 import ChatPanel from './components/ChatPanel'
+import ConversationSidebar from './components/ConversationSidebar'
 
 import { getCharacter } from './services/characterService'
-import { streamChat } from './services/chatService'
+import { useConversation } from './hooks/useConversation'
 
 import type { Character } from './types/character'
 
-import type {
-  Message,
-  CharacterState
-} from './types/chat'
-
 import './App.css'
 
+
 const CHARACTER_ID = 'luna'
+
+
+interface WorkspaceProps {
+  character: Character
+}
+
+
+function Workspace({ character }: WorkspaceProps) {
+
+  const conversation = useConversation(character)
+
+  const [sidebarOpen, setSidebarOpen] =
+    useState(true)
+
+  const disabled =
+    conversation.busy ||
+    conversation.initializing
+
+  const activeConversation =
+    conversation.conversations.find(
+      item => item.id === conversation.activeId
+    )
+
+  return (
+
+    <main className="app">
+
+      <header className="header">
+
+        <div className="header-left">
+
+          <button
+            className="sidebar-toggle"
+            title="Toggle conversations"
+            aria-label="Toggle conversations"
+            aria-expanded={sidebarOpen}
+            onClick={() =>
+              setSidebarOpen(previous => !previous)
+            }
+          >
+            ☰
+          </button>
+
+          <div>
+
+            <h1>Anima</h1>
+
+            <span>Your local AI companion</span>
+
+          </div>
+
+        </div>
+
+
+        <div className="header-right">
+
+          {!sidebarOpen && (
+
+            <button
+              className="sidebar-toggle"
+              disabled={disabled}
+              title="New conversation"
+              aria-label="New conversation"
+              onClick={conversation.newConversation}
+            >
+              +
+            </button>
+
+          )}
+
+          <div className="local-label">
+            Local inference
+          </div>
+
+        </div>
+
+      </header>
+
+
+      <div
+        className={`workspace ${
+          sidebarOpen ? 'with-sidebar' : ''
+        }`}
+      >
+
+        {sidebarOpen && (
+
+          <ConversationSidebar
+
+            conversations={
+              conversation.conversations
+            }
+
+            activeId={conversation.activeId}
+            disabled={disabled}
+
+            onNew={conversation.newConversation}
+
+            onSelect={
+              conversation.selectConversation
+            }
+
+            onRename={conversation.rename}
+            onDelete={conversation.remove}
+
+          />
+
+        )}
+
+
+        <CharacterPanel
+
+          character={character}
+
+          state={conversation.characterState}
+
+          expression={conversation.expression}
+
+        />
+
+
+        <div className="conversation-content">
+
+          {activeConversation && (
+
+            <div className="conversation-heading">
+
+              {activeConversation.title}
+
+            </div>
+
+          )}
+
+
+          {conversation.initializing ? (
+
+            <div className="empty-conversation">
+
+              <p>Loading conversations...</p>
+
+            </div>
+
+          ) : !conversation.activeId ? (
+
+            <div className="empty-conversation">
+
+              <h2>Start a conversation</h2>
+
+              <p>
+                {character.name} is ready to talk.
+              </p>
+
+              <button
+                disabled={disabled}
+                onClick={conversation.newConversation}
+              >
+                New conversation
+              </button>
+
+              {conversation.error && (
+
+                <p className="error">
+                  {conversation.error}
+                </p>
+
+              )}
+
+            </div>
+
+          ) : (
+
+            <ChatPanel
+
+              characterName={character.name}
+
+              messages={conversation.messages}
+
+              input={conversation.input}
+
+              loading={disabled}
+
+              error={conversation.error}
+
+              onInputChange={conversation.setInput}
+
+              onSubmit={event => {
+
+                event.preventDefault()
+
+                void conversation.sendMessage()
+
+              }}
+
+            />
+
+          )}
+
+        </div>
+
+      </div>
+
+    </main>
+  )
+}
+
 
 function App() {
 
   const [character, setCharacter] =
     useState<Character | null>(null)
 
-  const [characterError, setCharacterError] =
-    useState('')
-
-  const [messages, setMessages] =
-    useState<Message[]>([])
-
-  const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const [characterState, setCharacterState] =
-    useState<CharacterState>('idle')
-
-  const [expression, setExpression] =
-    useState('idle')
 
   useEffect(() => {
 
     let cancelled = false
 
     getCharacter(CHARACTER_ID)
+
       .then(data => {
 
-        if (cancelled) return
-
-        setCharacter(data)
-        setExpression(data.default_expression)
+        if (!cancelled) {
+          setCharacter(data)
+        }
 
       })
+
       .catch(err => {
 
-        if (cancelled) return
+        if (!cancelled) {
 
-        setCharacterError(
-          err instanceof Error
-            ? err.message
-            : 'Could not load character.'
-        )
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to load character.'
+          )
+
+        }
 
       })
 
@@ -70,154 +261,54 @@ function App() {
 
   }, [])
 
-  async function sendMessage(event: FormEvent) {
 
-    event.preventDefault()
+  if (error) {
 
-    if (!input.trim() || loading || !character) {
-      return
-    }
-
-    const userMessage: Message = {
-      role: 'user',
-      content: input.trim()
-    }
-
-    const assistantMessage: Message = {
-      role: 'assistant',
-      content: ''
-    }
-
-    const history = [...messages, userMessage]
-
-    setMessages([...history, assistantMessage])
-    setInput('')
-    setLoading(true)
-    setError('')
-
-    setCharacterState('thinking')
-    setExpression(character.default_expression)
-
-    let assistantContent = ''
-
-    try {
-
-      await streamChat(
-
-        character.id,
-        history,
-
-        token => {
-
-          assistantContent += token
-
-          setCharacterState('speaking')
-
-          setMessages([
-            ...history,
-            {
-              role: 'assistant',
-              content: assistantContent
-            }
-          ])
-
-        },
-
-        newExpression => {
-
-          if (character.expressions[newExpression]) {
-            setExpression(newExpression)
-          }
-
-        }
-      )
-
-      if (!assistantContent.trim()) {
-        throw new Error(
-          'The model returned no final response.'
-        )
-      }
-
-    } catch (err) {
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Something went wrong.'
-      )
-
-      setMessages(messages)
-      setInput(userMessage.content)
-      setExpression(character.default_expression)
-
-    } finally {
-
-      setLoading(false)
-      setCharacterState('idle')
-
-    }
-  }
-
-  if (characterError) {
     return (
+
       <main className="app startup-screen">
+
         <h1>Anima</h1>
-        <p className="error">{characterError}</p>
-        <button onClick={() => window.location.reload()}>
+
+        <p className="error">{error}</p>
+
+        <button
+          onClick={() => window.location.reload()}
+        >
           Retry
         </button>
+
       </main>
+
     )
   }
 
+
   if (!character) {
+
     return (
+
       <main className="app startup-screen">
+
         <h1>Anima</h1>
+
         <p className="thinking">
           Loading companion...
         </p>
+
       </main>
+
     )
   }
 
+
   return (
-    <main className="app">
 
-      <header className="header">
+    <Workspace
+      key={character.id}
+      character={character}
+    />
 
-        <div>
-          <h1>Anima</h1>
-          <span>Your local AI companion</span>
-        </div>
-
-        <div className="local-label">
-          Local inference
-        </div>
-
-      </header>
-
-      <div className="workspace">
-
-        <CharacterPanel
-          character={character}
-          state={characterState}
-          expression={expression}
-        />
-
-        <ChatPanel
-          characterName={character.name}
-          messages={messages}
-          input={input}
-          loading={loading}
-          error={error}
-          onInputChange={setInput}
-          onSubmit={sendMessage}
-        />
-
-      </div>
-
-    </main>
   )
 }
 
