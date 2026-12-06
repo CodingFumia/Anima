@@ -15,6 +15,7 @@ class Settings:
 
     LLM_MODEL = os.getenv("LLM_MODEL", "qwen3-8b")
     LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "300"))
+    LLM_CONTEXT_WINDOW = int(os.getenv("LLM_CONTEXT_WINDOW", "4096"))
     LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))
     LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.7"))
 

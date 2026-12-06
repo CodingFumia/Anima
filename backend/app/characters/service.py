@@ -52,11 +52,6 @@ class CharacterService:
             for rule in character.behavior
         )
 
-        expressions = "\n".join(
-            f"- {name}: {expression.description}"
-            for name, expression in character.expressions.items()
-        )
-
         prompt = f"""
 You are {character.name}.
 
@@ -68,42 +63,30 @@ PERSONALITY:
 
 BEHAVIOR:
 {behavior}
+
+GROUNDING:
+- Base personal facts only on the supplied user profile, supplied memories, or user statements in the available conversation. Earlier assistant replies are not evidence about the user.
+- Never invent a name, age, preference, experience or relationship, or claim the user told you something without support in the current context.
+- State assumptions as assumptions. For missing personal facts, say plainly that you don't know. Ask directly if helpful, without implying a prior disclosure or making a playful guess.
+- Accept user corrections directly and sincerely, without arguing or teasing. If you made up a detail, acknowledge the mistake.
+- Claim actions or access to outside information only when the available context confirms them.
 """
 
         if include_expression:
+            expressions = "\n".join(
+                f"- {name}: {expression.description}"
+                for name, expression in character.expressions.items()
+            )
             prompt += f"""
 
 EXPRESSION SYSTEM:
-
 Available facial expressions:
-
 {expressions}
 
-Start every response with exactly one expression
-name inside square brackets.
-
-Examples:
-
-[happy]
-That's actually pretty impressive!
-
-[embarrassed]
-H-Huh?! Don't tease me like that!
-
-[annoyed]
-Oh, shut up. You're so annoying sometimes.
-
-[idle]
-So, what are you doing today?
-
-Choose the expression that best matches your
-emotional reaction.
-
-The expression marker must appear before any dialogue.
-Use only one expression marker per response.
-Use only available expression names.
-Never explain the expression marker.
-Do not wrap your response in a code block.
+Start the reply with exactly one available expression in square brackets on its own line, such as [{character.default_expression}].
+Choose the expression that fits the moment. Use [{character.default_expression}] when no stronger reaction fits.
+Write the dialogue on the next line. Do not repeat, explain or add expression markers anywhere in the dialogue or at the end.
+Use code formatting if you need to discuss a literal marker.
 """
 
         prompt += "\n/no_think"

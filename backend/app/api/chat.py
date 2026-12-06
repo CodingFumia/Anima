@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -11,6 +12,10 @@ from app.characters.service import (
 
 from app.inference.base import InferenceProvider, InferenceError
 from app.inference.llama_cpp import LlamaCppProvider
+from app.context import ContextService, ContextWindowExceeded
+from app.core.config import settings
+from app.profiles.context import build_profile_context
+from app.profiles.service import profile_service
 
 from app.schemas.chat import ChatRequest, ChatResponse
 
@@ -28,8 +33,6 @@ from app.schemas.chat import (
     ConversationChatRequest
 )
 
-import logging
-
 logger = logging.getLogger(__name__)
 
 router = APIRouter(
@@ -38,6 +41,34 @@ router = APIRouter(
 )
 
 provider: InferenceProvider = LlamaCppProvider()
+context_service = ContextService(settings.LLM_CONTEXT_WINDOW, settings.LLM_MAX_TOKENS)
+
+
+async def select_context(messages: list[ChatMessage]) -> list[ChatMessage]:
+    # prepare_messages places the character prompt first. Preserve assistant
+    # prefills on the stateless routes by keeping everything after the last user too.
+    latest_user_index = next(
+        (index for index in range(len(messages) - 1, 0, -1) if messages[index].role == "user"),
+        1,
+    )
+
+    def load_profile_context():
+        with SessionLocal() as db:
+            return build_profile_context(profile_service.get(db))
+
+    profile_context = await run_in_threadpool(load_profile_context)
+    try:
+        return await context_service.build(
+            required_prefix=messages[:1],
+            history=messages[1:latest_user_index],
+            required_suffix=messages[latest_user_index:],
+            count_tokens=provider.count_prompt_tokens,
+            optional_system_context=profile_context,
+        )
+    except ContextWindowExceeded as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UnicodeEncodeError as exc:
+        raise HTTPException(status_code=422, detail="Chat input must be valid Unicode.") from exc
 
 
 def get_character_or_404(character_id: str):
@@ -62,6 +93,7 @@ async def chat(request: ChatRequest):
         request.messages,
         include_expression=False
     )
+    messages = await select_context(messages)
 
     try:
         return await provider.chat(messages)
@@ -82,6 +114,7 @@ async def stream_chat(request: ChatRequest):
         character,
         request.messages
     )
+    messages = await select_context(messages)
 
     parser = ExpressionParser(
         allowed_expressions=set(character.expressions),
@@ -206,6 +239,7 @@ async def stream_conversation(
             )
         ]
     )
+    messages = await select_context(messages)
 
     parser = ExpressionParser(
         allowed_expressions=set(character.expressions),

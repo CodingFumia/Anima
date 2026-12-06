@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import CharacterPanel from './components/CharacterPanel'
 import ChatPanel from './components/ChatPanel'
 import ConversationSidebar from './components/ConversationSidebar'
+import ProfileSettings from './components/ProfileSettings'
 
 import { getCharacter } from './services/characterService'
 import { useConversation } from './hooks/useConversation'
@@ -26,6 +27,7 @@ function Workspace({ character }: WorkspaceProps) {
 
   const [sidebarOpen, setSidebarOpen] =
     useState(true)
+  const [profileOpen, setProfileOpen] = useState(false)
 
   const disabled =
     conversation.busy ||
@@ -86,6 +88,17 @@ function Workspace({ character }: WorkspaceProps) {
           <div className="local-label">
             Local inference
           </div>
+
+          <button
+            type="button"
+            className="sidebar-toggle"
+            aria-label="Profile settings"
+            title="Profile settings"
+            aria-haspopup="dialog"
+            onClick={() => setProfileOpen(true)}
+          >
+            ⚙
+          </button>
 
         </div>
 
@@ -213,6 +226,8 @@ function Workspace({ character }: WorkspaceProps) {
         </div>
 
       </div>
+
+      {profileOpen && <ProfileSettings onDismiss={() => setProfileOpen(false)} />}
 
     </main>
   )

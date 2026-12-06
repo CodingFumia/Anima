@@ -1,32 +1,19 @@
 # Roadmap
 
-## Next milestone · Context-window management
+## Shipped in v0.4.1 · Context-window management
 
-Long conversations should continue past the inference server's context limit while SQLite retains the complete transcript. Begin with a rolling window of recent exchanges on the persistent chat route used by the browser. The reported deployment has 4,096 context tokens and the app requests up to 1,024 completion tokens by default. That leaves at most 3,072 prompt tokens before a safety margin, including the character prompt and chat-template overhead.
+All chat routes cap the inference prompt while SQLite retains the full transcript. The default 4,096-token context and 1,024-token generation reserve leave 3,072 tokens for the rendered prompt. The context service keeps the character prompt and latest input, selects the newest whole exchanges that fit, and returns HTTP 422 before generation if the required input is oversized. The [architecture](ARCHITECTURE.md#context-budgeting) describes the tokenizer and local fallback.
 
-### Proposed implementation
+Unit and integration tests cover selection boundaries, fallback, preserved expressions and transcripts, and rejection or failure before persistence. The configured server's tokenizer verified prompt selection against its 4,096-token default context. Measuring time to first generated token for long conversations remains a deployment follow-up. Long transcripts still load in full from SQLite and render in full in the browser.
 
-1. **Verify the active inference slot.** Confirm the deployed llama.cpp build, the effective context available to a single request, the deployed model's chat template, and how the server accounts for output and special tokens. Add a validated backend context setting tied to that effective limit. Use the same completion reserve in selection and in the inference request.
-2. **Count the prompt the provider will actually send.** Give the context selector an injectable token counter. Keep template and tokenizer knowledge in the inference layer. Prefer counting the rendered chat prompt with the deployed tokenizer, including role separators, special tokens, and the generation prefix. Verify what the installed server can provide before choosing an integration. If exact counting is unavailable, validate a conservative local estimate against that deployment, leave explicit headroom, and track estimated counts as such. Avoid repeated network tokenization calls per history turn.
-3. **Select the newest complete exchanges that fit.** Always include the character system prompt and the current user message. Take a contiguous suffix of whole user/assistant pairs, emit it in chronological order, and stop at the first older pair that cannot fit. Count the assembled candidate before generation. If the required prompt alone exceeds the budget, return an actionable HTTP 422 before opening the stream so the browser can restore the draft. Handle invalid deployment settings and counting failures separately from user input errors.
-4. **Keep selection scoped to inference.** Preserve the full transcript returned by the conversation API and the existing exchange transaction. Keep the two stateless routes compatible in the first increment. Decide on a budget and validation policy for caller-supplied histories before offering those endpoints more broadly.
-5. **Measure on the reported CPU host.** Use synthetic conversations that cross the current limit. Record final prompt size, configured reserve, selected and omitted turn counts, and time to first generated text. Keep dialogue out of logs. Use the results to decide whether to optimize transcript queries as a follow-up.
+## Shipped in v0.5.0 · Persistent local user profile
 
-### Acceptance checks
+Anima has one editable profile stored in the configured SQLite database. All characters share its optional details across chats and restarts. Profile context is budgeted separately from required instructions, and the profile has no ownership or account relationships.
 
-- Short conversations send all existing turns. A long transcript sends only the newest complete pairs that fit, in message ID order. A too-large newest history pair can leave only the system prompt and current input.
-- For the measured deployment, prompt tokens plus the reserved completion and margin are within the effective context. Tests cover exact fit, a one-token overflow, template overhead, Unicode, Markdown, and invalid settings.
-- An oversized latest message calls no generation endpoint and adds no message rows. Its validation error reaches the composer with the draft available for editing.
-- A fake-provider integration test verifies the exact selected message sequence, `expression` and `token` delivery, and `done` after the database commit. Conversation detail and reload still return older turns and the saved expression. A provider failure adds no exchange.
-- A live smoke test using synthetic data on the deployment completes a conversation with a stored history larger than the context window.
-
-This milestone needs no schema migration. Summarization, recall across conversations, history pagination, and provider interchange beyond token counting can follow independently.
-
-## Later milestones
+## Upcoming milestones
 
 | Order | Milestone | Scope |
 | --- | --- | --- |
-| 2 | Persistent user profiles | Add local profiles and associate them with conversations. Use an Alembic migration that preserves and assigns existing conversations. |
 | 3 | Manual memory management | Let the user create, inspect, edit, and delete memories scoped to the relevant profile and character. |
 | 4 | Automatic memory extraction | Propose durable memories from conversations with provenance and user control. |
 | 5 | Relevant memory retrieval | Retrieve profile- and character-scoped memories within a dedicated part of the prompt budget. |

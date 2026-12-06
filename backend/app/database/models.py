@@ -6,7 +6,8 @@ from sqlalchemy import (
     Text,
     Integer,
     DateTime,
-    ForeignKey
+    ForeignKey,
+    CheckConstraint,
 )
 
 from sqlalchemy.orm import (
@@ -20,6 +21,22 @@ from app.database.base import Base
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profile"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_user_profile_singleton"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    display_name: Mapped[str | None] = mapped_column(String(80))
+    preferred_nickname: Mapped[str | None] = mapped_column(String(80))
+    pronouns: Mapped[str | None] = mapped_column(String(40))
+    preferred_language: Mapped[str | None] = mapped_column(String(60))
+    interests: Mapped[str | None] = mapped_column(String(300))
+    personal_description: Mapped[str | None] = mapped_column(String(500))
+    communication_preferences: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class Conversation(Base):

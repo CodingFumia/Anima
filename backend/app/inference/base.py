@@ -11,6 +11,10 @@ class InferenceError(Exception):
 
 class InferenceProvider(ABC):
 
+    async def count_prompt_tokens(self, messages: list[ChatMessage]) -> int | None:
+        """Return the rendered prompt token count, or None if unavailable."""
+        return None
+
     @abstractmethod
     async def chat(
         self,
